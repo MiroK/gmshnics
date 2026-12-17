@@ -24,6 +24,7 @@ namespace dolfin {
                  const py::array_t<std::size_t>& cells,
                  const int tdim, 
                  const int gdim, 
+                 const bool is_quad,
                  std::shared_ptr<Mesh> mesh)
   {
      int nvertices = coordinates.size()/gdim;     
@@ -34,7 +35,12 @@ namespace dolfin {
          editor.open(*mesh, CellType::Type::interval, tdim, gdim);
      }
      else if (tdim == 2){
-         editor.open(*mesh, CellType::Type::triangle, tdim, gdim);
+         if (is_quad){
+             editor.open(*mesh, CellType::Type::quadrilateral, tdim, gdim);
+         }
+         else {
+             editor.open(*mesh, CellType::Type::triangle, tdim, gdim);
+         }
      }
      else{
          editor.open(*mesh, CellType::Type::tetrahedron, tdim, gdim);
@@ -55,7 +61,7 @@ namespace dolfin {
          }
          editor.add_cell(index, cell);
      }
-     editor.close();
+     editor.close(!is_quad);
   }
 };
 PYBIND11_MODULE(SIGNATURE, m)
@@ -77,7 +83,10 @@ def build_mesh(coordinates, cells, cell, mesh=None):
 
     tdim = cell.topological_dimension()
     gdim = cell.geometric_dimension()
-    module.fill_mesh(coordinates.flatten(), cells.flatten(), tdim, gdim, mesh)
+
+    is_quad = str(cell) == 'quadrilateral'
+    
+    module.fill_mesh(coordinates.flatten(), cells.flatten(), tdim, gdim, is_quad, mesh)
 
     X = mesh.coordinates()    
     # The mesh better be non-degenerate

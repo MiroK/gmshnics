@@ -144,7 +144,7 @@ def get_nodes_data(model):
             cell_data = np.full(num_el, tag)
         
             if element_type in data:
-                data[element_type]['topology'] = np.row_stack([
+                data[element_type]['topology'] = np.vstack([
                     data[element_type]['topology'], element_topology
                 ]
                 )
@@ -165,12 +165,12 @@ def get_nodes_data(model):
     return nodes, data
 
 
-def mesh_from_gmsh(nodes, element_data, TOL=1E-13):
+def mesh_from_gmsh(nodes, element_data, TRIM=True, TOL=1E-13):
     '''Return mesh and dict tdim -> MeshFunction over tdim-entities'''
     # We only support lines, triangles and tets
-    assert set(element_data.keys()) <= set((1, 2, 4, 15)), tuple(element_data.keys())
+    assert set(element_data.keys()) <= set((1, 2, 3, 4, 15)), tuple(element_data.keys())
 
-    elm_tdim = {1: 1, 2: 2, 4: 3, 15: 0}    
+    elm_tdim = {1: 1, 2: 2, 3: 2, 4: 3, 15: 0}    
     # The idea is first build the mesh (and cell function) and later
     # descent over entities to tag them
     cell_elm = max(element_data.keys(), key=lambda elm: elm_tdim[elm])  # 
@@ -187,17 +187,17 @@ def mesh_from_gmsh(nodes, element_data, TOL=1E-13):
 
     print(f'Mesh has {len(cells_as_nodes)} cells of type {cell_elm}.')
     # Cell-node-connectivity is enough to build mesh
-    elm_name = {1: 'interval', 2: 'triangle', 3: 'tetrahedron'}
+    elm_name = {1: 'interval', 2: 'triangle', 3: 'quadrilateral', 4: 'tetrahedron'}
     cell_tdim = elm_tdim[cell_elm]
     # Since gmsh has nodes always as 3d we infer gdim from whether last
     # axis is 0
-    if np.linalg.norm(mesh_vertices[:, 2]) < TOL:
+    if TRIM and np.linalg.norm(mesh_vertices[:, 2]) < TOL:
         gdim = 2
         mesh_vertices = mesh_vertices[:, :gdim]
     else:
         gdim = 3
 
-    cell = ufl.Cell(elm_name[cell_tdim], gdim)
+    cell = ufl.Cell(elm_name[cell_elm], gdim)
     mesh = build_mesh(mesh_vertices, cells_as_nodes, cell)
 
     if mesh.num_cells() == 0:
@@ -213,6 +213,7 @@ def mesh_from_gmsh(nodes, element_data, TOL=1E-13):
     # The remainig entity functions need to looked up among entities of
     # the mesh
     for elm in element_data:
+        print('elm', elm, elm_tdim[elm])
         # We dealt with cells already
         if elm == cell_elm:
             continue
